@@ -1,0 +1,1706 @@
+
+
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>일정 캘린더</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f6f8;
+      color: #222;
+    }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      touch-action: pan-y;
+      user-select: none;
+    }
+
+    .calendar-header {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid #e5e5e5;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .month-summary {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      text-align: center;
+    }
+
+    .calendar-header h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .monthly-total {
+      font-size: 15px;
+      font-weight: 800;
+      color: #2563eb;
+      white-space: nowrap;
+    }
+
+
+    .header-buttons {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-spacer {
+      width: 54px;
+      flex: 0 0 54px;
+    }
+
+
+    .calendar-search {
+      flex: 1 1 100%;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      position: relative;
+      max-width: 760px;
+      margin: 2px auto 0;
+    }
+
+    .calendar-search input {
+      height: 40px;
+      padding: 8px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      font-size: 14px;
+      background: #fff;
+      user-select: text;
+    }
+
+    .calendar-search button {
+      height: 40px;
+      flex: 0 0 auto;
+      padding: 8px 14px;
+      border-radius: 10px;
+    }
+
+    .calendar-search .today-search-button {
+      background: #e5e7eb;
+      color: #222;
+    }
+
+    .search-results-panel {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 8px);
+      max-height: 260px;
+      overflow-y: auto;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+      z-index: 50;
+      padding: 8px;
+      text-align: left;
+    }
+
+    .search-results-panel.active {
+      display: block;
+    }
+
+    .search-result-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: transparent;
+      color: #222;
+      text-align: left;
+    }
+
+    .search-result-item:hover {
+      background: #f1f5f9;
+    }
+
+    .search-result-title {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .search-result-date {
+      flex: 0 0 auto;
+      font-size: 13px;
+      font-weight: 700;
+      color: #2563eb;
+      white-space: nowrap;
+    }
+
+    .search-result-empty {
+      padding: 18px 12px;
+      color: #64748b;
+      font-size: 14px;
+      text-align: center;
+    }
+
+    .day-cell.search-hit {
+      box-shadow: inset 0 0 0 3px #f59e0b;
+      background: #fffbeb;
+    }
+
+    button {
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      padding: 9px 13px;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #e5e7eb;
+      color: #222;
+    }
+
+    button.danger {
+      background: #ef4444;
+    }
+
+    .month-title-button {
+      border: none;
+      background: transparent;
+      color: #222;
+      padding: 0;
+      border-radius: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .month-title-button:hover {
+      background: transparent;
+      color: #2563eb;
+    }
+
+    .month-title-button::after {
+      content: "▲";
+      font-size: 12px;
+      line-height: 1;
+      transform: translateY(1px);
+    }
+
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      height: 38px;
+      border-bottom: 1px solid #e5e5e5;
+      background: #fafafa;
+      flex-shrink: 0;
+    }
+
+    .weekday {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: #555;
+    }
+
+    .weekday.sun {
+      color: #e11d48;
+    }
+
+    .weekday.sat {
+      color: #2563eb;
+    }
+
+    .calendar-grid-shell {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .calendar-grid {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-auto-rows: 1fr;
+      overflow: hidden;
+      will-change: transform;
+      background: #fff;
+    }
+
+    .month-slide-layer {
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .day-cell {
+      border-right: 1px solid #e5e5e5;
+      border-bottom: 1px solid #e5e5e5;
+      padding: 8px;
+      cursor: pointer;
+      overflow: hidden;
+      background: #fff;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .day-cell:hover {
+      background: #f8fafc;
+    }
+
+    .day-cell.blank {
+      cursor: default;
+      background: #fff;
+    }
+
+    .day-cell.blank:hover {
+      background: #fff;
+    }
+
+    .day-cell.today {
+      background: #eff6ff;
+    }
+
+    .day-number {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      flex-shrink: 0;
+    }
+
+    .day-number.sun {
+      color: #e11d48;
+    }
+
+    .day-number.sat {
+      color: #2563eb;
+    }
+
+    .schedule-box {
+      background: #f1f5f9;
+      border-radius: 8px;
+      padding: 6px 6px 26px;
+      font-size: 14px;
+      line-height: 1.35;
+      overflow: hidden;
+      min-height: 66px;
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .schedule-title {
+      width: 100%;
+      font-size: 15px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .schedule-money {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      bottom: 6px;
+      color: #2563eb;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal h2 {
+      margin: 0 0 16px;
+      font-size: 20px;
+    }
+
+
+    .as-expire-box {
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin: -4px 0 14px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .as-expire-box small {
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .as-expire-box span {
+      color: #2563eb;
+    }
+
+
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: #2563eb;
+    }
+
+    textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    .modal-buttons {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .modal-buttons .left,
+    .modal-buttons .right {
+      display: flex;
+      gap: 8px;
+    }
+
+    .mobile-selected-panel {
+      display: none;
+    }
+
+    .mobile-selected-placeholder {
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    .mobile-selected-date {
+      font-size: 13px;
+      font-weight: 800;
+      color: #2563eb;
+      margin-bottom: 4px;
+    }
+
+    .mobile-selected-title {
+      font-size: 16px;
+      font-weight: 900;
+      color: #111827;
+      line-height: 1.35;
+      margin-bottom: 5px;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+
+    .mobile-selected-sales {
+      font-size: 14px;
+      font-weight: 900;
+      color: #2563eb;
+    }
+
+    .mobile-selected-empty {
+      font-size: 14px;
+      font-weight: 800;
+      color: #475569;
+      line-height: 1.45;
+    }
+
+
+    .date-picker-modal {
+      max-width: 560px;
+      border-radius: 28px;
+      padding: 22px 22px 18px;
+    }
+
+    .date-picker-top {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+      font-size: 19px;
+      font-weight: 800;
+      color: #333;
+    }
+
+    .date-picker-wheels {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      padding: 8px 4px;
+    }
+
+    .date-picker-wheels::before {
+      content: "";
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      top: 50%;
+      height: 52px;
+      transform: translateY(-50%);
+      border-radius: 14px;
+      background: rgba(37, 99, 235, 0.07);
+      pointer-events: none;
+    }
+
+    .picker-wheel {
+      height: 188px;
+      overflow-y: auto;
+      padding: 70px 0;
+      scroll-snap-type: y mandatory;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      scrollbar-width: none;
+      position: relative;
+      z-index: 1;
+    }
+
+    .picker-wheel::-webkit-scrollbar {
+      display: none;
+    }
+
+    .picker-option {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      scroll-snap-align: center;
+      font-size: 24px;
+      font-weight: 700;
+      color: #b8bbc0;
+      user-select: none;
+    }
+
+    .picker-option.selected {
+      color: #000;
+      font-size: 26px;
+      font-weight: 900;
+    }
+
+    .date-picker-buttons {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 20px;
+      border-top: 1px solid #e5e7eb;
+      padding-top: 16px;
+    }
+
+    .date-picker-buttons button {
+      flex: 1;
+      background: transparent;
+      color: #111;
+      font-size: 18px;
+      font-weight: 800;
+      padding: 12px 10px;
+    }
+
+    .date-picker-divider {
+      width: 1px;
+      height: 24px;
+      background: #e5e7eb;
+      flex: 0 0 auto;
+    }
+
+    @media (max-width: 820px) {
+      .calendar-header {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .calendar-header h1 {
+        font-size: 18px;
+      }
+
+      .header-buttons {
+        justify-content: center;
+      }
+
+      .header-spacer {
+        display: none;
+      }
+
+      .monthly-total {
+        font-size: 13px;
+      }
+
+    }
+
+    @media (max-width: 700px) {
+      .calendar-header {
+        min-height: 58px;
+        padding: 8px 10px;
+      }
+
+      button {
+        padding: 8px 10px;
+        font-size: 13px;
+      }
+
+      .weekday {
+        font-size: 12px;
+      }
+
+      .day-number {
+        font-size: 12px;
+        margin-bottom: 3px;
+      }
+
+
+      .calendar-grid-shell {
+        flex: 1 1 auto;
+        min-height: 0;
+      }
+
+      .day-cell {
+        padding: 4px;
+      }
+
+      .day-cell.mobile-selected {
+        background: #eff6ff;
+        box-shadow: inset 0 0 0 2px #2563eb;
+      }
+
+      .schedule-box {
+        padding: 3px 3px 16px;
+        font-size: 11px;
+        border-radius: 6px;
+        min-height: 42px;
+        flex: 0 1 auto;
+        position: relative;
+      }
+
+      .schedule-title {
+        font-size: 11.5px;
+        line-height: 1.25;
+      }
+
+      .schedule-money {
+        display: block;
+        left: 1px;
+        right: 1px;
+        bottom: 2px;
+        font-size: 8.8px;
+        line-height: 1;
+        letter-spacing: -0.4px;
+        color: #2563eb;
+        font-weight: 900;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: clip;
+      }
+
+      .mobile-selected-panel {
+        display: block;
+        flex: 0 0 auto;
+        min-height: 104px;
+        padding: 10px 14px 12px;
+        border-top: 1px solid #e5e7eb;
+        background: #fff;
+      }
+
+      .mobile-selected-inner {
+        min-height: 82px;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        background: #f8fafc;
+        padding: 10px 12px;
+      }
+
+      .mobile-selected-label {
+        display: none;
+      }
+
+      .mobile-selected-date {
+        font-size: 13px;
+        font-weight: 900;
+        color: #111827;
+        margin-bottom: 5px;
+      }
+
+      .date-picker-modal {
+        border-radius: 28px;
+        padding: 18px 16px 16px;
+      }
+
+      .date-picker-wheels {
+        gap: 4px;
+      }
+
+      .picker-option {
+        font-size: 22px;
+      }
+
+      .picker-option.selected {
+        font-size: 24px;
+      }
+
+      .modal {
+        max-width: none;
+        max-height: 92vh;
+        overflow-y: auto;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <div class="calendar-header">
+      <div class="month-summary">
+        <button class="month-title-button" onclick="openDatePickerModal()" aria-label="년도와 월 선택">
+          <h1 id="currentMonthText"></h1>
+        </button>
+        <div id="monthlyTotalText" class="monthly-total">총 매출 0원</div>
+      </div>
+
+      <div class="calendar-search">
+        <input id="scheduleSearchInput" type="text" placeholder="시공장소 검색" autocomplete="off" />
+        <button type="button" onclick="searchSchedules()">검색</button>
+        <button type="button" class="today-search-button" onclick="goToday()">오늘</button>
+        <div id="searchResultsPanel" class="search-results-panel"></div>
+      </div>
+    </div>
+
+    <div class="weekdays">
+      <div class="weekday sun">일</div>
+      <div class="weekday">월</div>
+      <div class="weekday">화</div>
+      <div class="weekday">수</div>
+      <div class="weekday">목</div>
+      <div class="weekday">금</div>
+      <div class="weekday sat">토</div>
+    </div>
+
+    <div id="calendarGridShell" class="calendar-grid-shell">
+      <div id="calendarGrid" class="calendar-grid"></div>
+    </div>
+
+    <div id="mobileSelectedPanel" class="mobile-selected-panel">
+      <div class="mobile-selected-inner">
+        <div class="mobile-selected-label">선택한 일정</div>
+        <div id="mobileSelectedContent" class="mobile-selected-placeholder">날짜를 한 번 누르면 일정 정보가 표시되고, 같은 날짜를 한 번 더 누르면 입력창이 열립니다.</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="datePickerBackdrop" class="modal-backdrop">
+    <div class="modal date-picker-modal">
+      <div id="datePickerTitle" class="date-picker-top">날짜 선택</div>
+
+      <div class="date-picker-wheels">
+        <div id="yearWheel" class="picker-wheel" aria-label="년도 선택"></div>
+        <div id="monthWheel" class="picker-wheel" aria-label="월 선택"></div>
+        <div id="dayWheel" class="picker-wheel" aria-label="일 선택"></div>
+      </div>
+
+      <div class="date-picker-buttons">
+        <button type="button" onclick="closeDatePickerModal()">취소</button>
+        <div class="date-picker-divider"></div>
+        <button type="button" onclick="applyDatePicker()">완료</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div class="modal">
+      <h2 id="modalDateTitle"></h2>
+      <div id="asExpireBox" class="as-expire-box">AS 만료일: <span id="asExpireText">-</span></div>
+
+      <div class="form-group">
+        <label for="titleInput">시공장소</label>
+        <input id="titleInput" type="text" placeholder="예: OO아파트 101동 1001호" />
+      </div>
+
+      <div class="form-group">
+        <label for="detailInput">상세내용</label>
+        <textarea id="detailInput" placeholder="상세 내용을 입력하세요"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="salesInput">매출</label>
+        <input id="salesInput" type="number" placeholder="예: 300000" />
+      </div>
+
+      <div class="form-group">
+        <label for="extraCostInput">추가비용</label>
+        <input id="extraCostInput" type="number" placeholder="예: 50000" />
+      </div>
+
+      <div class="form-group">
+        <label for="noteInput">특이사항</label>
+        <textarea id="noteInput" placeholder="특이사항을 입력하세요"></textarea>
+      </div>
+
+      <div class="modal-buttons">
+        <div class="left">
+          <button class="danger" onclick="deleteSchedule()">삭제</button>
+        </div>
+
+        <div class="right">
+          <button class="secondary" onclick="closeModal()">닫기</button>
+          <button onclick="saveSchedule()">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentDate = new Date();
+    let selectedDateKey = null;
+    let searchedDateKey = null;
+    let mobileSelectedDateKey = null;
+
+    /*
+      구글시트 연동 설정
+      1) 함께 제공한 Apps Script 코드를 구글 Apps Script에 붙여넣고 웹 앱으로 배포하세요.
+      2) 배포 후 나온 웹 앱 URL을 아래 GOOGLE_APPS_SCRIPT_URL에 넣으세요.
+    */
+    const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbytwjqbPIk6hBmZWbiKIg3iUUS3FGwIHhdk0qj4heeZacIR4to2ZRopGgxh8VFGPYs3/exec";
+
+    let scheduleData = {};
+    let isLoadingFromSheet = false;
+
+    function getSavedData() {
+      return scheduleData || {};
+    }
+
+    function isGoogleScriptUrlReady() {
+      return /^https:\/\/script\.google\.com\/macros\/s\//.test(GOOGLE_APPS_SCRIPT_URL);
+    }
+
+    function setSyncStatus(message, type) {
+      // 화면에 동기화 상태 문구를 표시하지 않습니다.
+    }
+
+    function buildCalendarApiUrl(action, params) {
+      const url = new URL(GOOGLE_APPS_SCRIPT_URL);
+      url.searchParams.set("action", action);
+
+      Object.keys(params || {}).forEach(function (key) {
+        url.searchParams.set(key, params[key] == null ? "" : String(params[key]));
+      });
+
+      return url;
+    }
+
+    function callCalendarApi(action, params) {
+      if (!isGoogleScriptUrlReady()) {
+        return Promise.reject(new Error("Apps Script 웹 앱 URL을 먼저 입력해야 합니다."));
+      }
+
+      return new Promise(function (resolve, reject) {
+        const callbackName = "calendarSheetCallback_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+        const script = document.createElement("script");
+        const url = buildCalendarApiUrl(action, params || {});
+        let finished = false;
+
+        url.searchParams.set("callback", callbackName);
+
+        function cleanup() {
+          delete window[callbackName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        const timer = setTimeout(function () {
+          if (finished) return;
+          finished = true;
+          cleanup();
+          reject(new Error("구글시트 응답 시간이 초과되었습니다."));
+        }, 15000);
+
+        window[callbackName] = function (response) {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          cleanup();
+
+          if (!response || response.ok !== true) {
+            reject(new Error(response && response.error ? response.error : "구글시트 요청에 실패했습니다."));
+            return;
+          }
+
+          resolve(response);
+        };
+
+        script.onerror = function () {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error("Apps Script를 불러오지 못했습니다. 배포 URL과 접근 권한을 확인하세요."));
+        };
+
+        script.src = url.toString();
+        document.body.appendChild(script);
+      });
+    }
+
+    async function loadSchedulesFromSheet() {
+      if (isLoadingFromSheet) return;
+
+      if (!isGoogleScriptUrlReady()) {
+        setSyncStatus("Apps Script URL을 입력해야 구글시트와 연동됩니다.", "warning");
+        renderCalendar();
+        return;
+      }
+
+      isLoadingFromSheet = true;
+      try {
+        const response = await callCalendarApi("list", {});
+        scheduleData = response.data || {};
+        renderCalendar();
+      } catch (error) {
+        console.error(error);
+        setSyncStatus(error.message || "구글시트 동기화 실패", "error");
+        renderCalendar();
+      } finally {
+        isLoadingFromSheet = false;
+      }
+    }
+
+    function formatDateKey(year, month, day) {
+      const mm = String(month + 1).padStart(2, "0");
+      const dd = String(day).padStart(2, "0");
+      return `${year}-${mm}-${dd}`;
+    }
+    function formatMoney(value) {
+      const number = Number(value) || 0;
+      return number.toLocaleString("ko-KR") + "원";
+    }
+
+    function formatMoneyNumberOnly(value) {
+      const number = Number(value) || 0;
+      return number.toLocaleString("ko-KR");
+    }
+
+    function getScheduleTotal(item) {
+      return (Number(item.sales) || 0) + (Number(item.extraCost) || 0);
+    }
+
+    function getMonthlyTotal(data, year, month) {
+      const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}-`;
+      let total = 0;
+
+      Object.keys(data).forEach(function (dateKey) {
+        if (dateKey.startsWith(monthPrefix)) {
+          total += getScheduleTotal(data[dateKey]);
+        }
+      });
+
+      return total;
+    }
+
+    function renderCalendar() {
+      const calendarGrid = document.getElementById("calendarGrid");
+      const currentMonthText = document.getElementById("currentMonthText");
+      const monthlyTotalText = document.getElementById("monthlyTotalText");
+
+      calendarGrid.innerHTML = "";
+
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+
+      currentMonthText.textContent = `${year}년 ${month + 1}월`;
+
+      const firstDay = new Date(year, month, 1);
+      const startDay = firstDay.getDay();
+      const lastDate = new Date(year, month + 1, 0).getDate();
+
+      const data = getSavedData();
+      const monthlyTotal = getMonthlyTotal(data, year, month);
+      monthlyTotalText.textContent = `총 매출 ${formatMoney(monthlyTotal)}`;
+
+      const today = new Date();
+      const todayKey = formatDateKey(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate()
+      );
+
+      const totalCells = Math.ceil((startDay + lastDate) / 7) * 7;
+
+      for (let i = 0; i < totalCells; i++) {
+        const cell = document.createElement("div");
+        cell.className = "day-cell";
+
+        if (i < startDay || i >= startDay + lastDate) {
+          cell.classList.add("blank");
+          calendarGrid.appendChild(cell);
+          continue;
+        }
+
+        const cellDay = i - startDay + 1;
+        const dateKey = formatDateKey(year, month, cellDay);
+
+        if (dateKey === todayKey) {
+          cell.classList.add("today");
+        }
+
+        if (dateKey === searchedDateKey) {
+          cell.classList.add("search-hit");
+        }
+
+        if (dateKey === mobileSelectedDateKey) {
+          cell.classList.add("mobile-selected");
+        }
+
+        const dayNumber = document.createElement("div");
+        dayNumber.className = "day-number";
+        dayNumber.textContent = cellDay;
+
+        const dayOfWeek = i % 7;
+        if (dayOfWeek === 0) dayNumber.classList.add("sun");
+        if (dayOfWeek === 6) dayNumber.classList.add("sat");
+
+        cell.appendChild(dayNumber);
+
+        if (data[dateKey]) {
+          const item = data[dateKey];
+          const scheduleBox = document.createElement("div");
+          scheduleBox.className = "schedule-box";
+
+          const title = document.createElement("div");
+          title.className = "schedule-title";
+          title.textContent = item.title || "장소 없음";
+
+          const money = document.createElement("div");
+          money.className = "schedule-money";
+          money.textContent = isMobileCalendarView()
+            ? formatMoneyNumberOnly(getScheduleTotal(item))
+            : formatMoney(getScheduleTotal(item));
+
+          scheduleBox.appendChild(title);
+          scheduleBox.appendChild(money);
+          cell.appendChild(scheduleBox);
+        }
+
+        cell.onclick = () => handleCalendarDateClick(dateKey);
+
+        calendarGrid.appendChild(cell);
+      }
+
+      renderMobileSelectedInfo();
+    }
+
+    let isMonthAnimating = false;
+
+    function setMonthByDirection(direction) {
+      currentDate = new Date(
+        currentDate.getFullYear(),
+        currentDate.getMonth() + direction,
+        1
+      );
+    }
+
+    function changeMonth(direction) {
+      mobileSelectedDateKey = null;
+      setMonthByDirection(direction);
+      renderCalendar();
+    }
+
+    function slideChangeMonth(direction) {
+      const shell = document.getElementById("calendarGridShell");
+      const grid = document.getElementById("calendarGrid");
+
+      if (isMonthAnimating || !shell || !grid) {
+        changeMonth(direction);
+        return;
+      }
+
+      isMonthAnimating = true;
+
+      const oldGrid = grid.cloneNode(true);
+      oldGrid.removeAttribute("id");
+      oldGrid.classList.add("month-slide-layer");
+      oldGrid.style.transform = "translateX(0)";
+      oldGrid.style.transition = "transform 280ms ease";
+      shell.appendChild(oldGrid);
+
+      mobileSelectedDateKey = null;
+      setMonthByDirection(direction);
+      renderCalendar();
+
+      grid.style.transition = "none";
+      grid.style.transform = direction > 0 ? "translateX(100%)" : "translateX(-100%)";
+
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          grid.style.transition = "transform 280ms ease";
+          oldGrid.style.transform = direction > 0 ? "translateX(-100%)" : "translateX(100%)";
+          grid.style.transform = "translateX(0)";
+        });
+      });
+
+      setTimeout(function () {
+        oldGrid.remove();
+        grid.style.transition = "";
+        grid.style.transform = "";
+        isMonthAnimating = false;
+      }, 310);
+    }
+
+    function goToday() {
+      currentDate = new Date();
+      mobileSelectedDateKey = null;
+      renderCalendar();
+    }
+
+    const PICKER_YEAR_START = 1900;
+    const PICKER_YEAR_END = 2999;
+    let pickerTempDate = {
+      year: currentDate.getFullYear(),
+      month: currentDate.getMonth(),
+      day: currentDate.getDate()
+    };
+    const pickerScrollTimers = {};
+
+    function getLastDayOfMonth(year, month) {
+      return new Date(year, month + 1, 0).getDate();
+    }
+
+    function getRange(start, end) {
+      const values = [];
+      for (let value = start; value <= end; value++) {
+        values.push(value);
+      }
+      return values;
+    }
+
+    function renderPickerWheel(wheelId, values, selectedValue, formatter) {
+      const wheel = document.getElementById(wheelId);
+      wheel.innerHTML = "";
+
+      values.forEach(function (value) {
+        const option = document.createElement("div");
+        option.className = "picker-option";
+        option.dataset.value = String(value);
+        option.textContent = formatter(value);
+
+        if (Number(value) === Number(selectedValue)) {
+          option.classList.add("selected");
+        }
+
+        option.addEventListener("click", function () {
+          setPickerValueByWheel(wheelId, Number(value), true);
+        });
+
+        wheel.appendChild(option);
+      });
+    }
+
+    function renderYearWheel() {
+      renderPickerWheel(
+        "yearWheel",
+        getRange(PICKER_YEAR_START, PICKER_YEAR_END),
+        pickerTempDate.year,
+        function (value) { return `${value}년`; }
+      );
+    }
+
+    function renderMonthWheel() {
+      renderPickerWheel(
+        "monthWheel",
+        getRange(1, 12),
+        pickerTempDate.month + 1,
+        function (value) { return `${String(value).padStart(2, "0")}월`; }
+      );
+    }
+
+    function renderDayWheel() {
+      const lastDay = getLastDayOfMonth(pickerTempDate.year, pickerTempDate.month);
+      if (pickerTempDate.day > lastDay) {
+        pickerTempDate.day = lastDay;
+      }
+
+      renderPickerWheel(
+        "dayWheel",
+        getRange(1, lastDay),
+        pickerTempDate.day,
+        function (value) { return `${String(value).padStart(2, "0")}일`; }
+      );
+    }
+
+    function updatePickerTitle() {
+      document.getElementById("datePickerTitle").textContent =
+        `${pickerTempDate.year}년 ${pickerTempDate.month + 1}월 ${pickerTempDate.day}일`;
+    }
+
+    function updatePickerSelectedClass(wheelId, selectedValue) {
+      const wheel = document.getElementById(wheelId);
+      wheel.querySelectorAll(".picker-option").forEach(function (option) {
+        option.classList.toggle("selected", Number(option.dataset.value) === Number(selectedValue));
+      });
+    }
+
+    function scrollPickerToValue(wheelId, selectedValue, smooth) {
+      const wheel = document.getElementById(wheelId);
+      const options = Array.from(wheel.querySelectorAll(".picker-option"));
+      const index = options.findIndex(function (option) {
+        return Number(option.dataset.value) === Number(selectedValue);
+      });
+
+      if (index < 0) return;
+
+      const itemHeight = options[0] ? options[0].offsetHeight : 48;
+      wheel.scrollTo({
+        top: index * itemHeight,
+        behavior: smooth ? "smooth" : "auto"
+      });
+      updatePickerSelectedClass(wheelId, selectedValue);
+    }
+
+    function scrollPickerToCurrentValues(smooth) {
+      scrollPickerToValue("yearWheel", pickerTempDate.year, smooth);
+      scrollPickerToValue("monthWheel", pickerTempDate.month + 1, smooth);
+      scrollPickerToValue("dayWheel", pickerTempDate.day, smooth);
+    }
+
+    function setPickerValueByWheel(wheelId, value, smooth) {
+      if (wheelId === "yearWheel") {
+        pickerTempDate.year = value;
+        renderDayWheel();
+        attachPickerWheelScrollEvents();
+        scrollPickerToValue("yearWheel", pickerTempDate.year, smooth);
+        scrollPickerToValue("dayWheel", pickerTempDate.day, false);
+      } else if (wheelId === "monthWheel") {
+        pickerTempDate.month = value - 1;
+        renderDayWheel();
+        attachPickerWheelScrollEvents();
+        scrollPickerToValue("monthWheel", pickerTempDate.month + 1, smooth);
+        scrollPickerToValue("dayWheel", pickerTempDate.day, false);
+      } else if (wheelId === "dayWheel") {
+        pickerTempDate.day = value;
+        scrollPickerToValue("dayWheel", pickerTempDate.day, smooth);
+      }
+
+      updatePickerTitle();
+    }
+
+    function handlePickerWheelScroll(wheelId) {
+      clearTimeout(pickerScrollTimers[wheelId]);
+
+      pickerScrollTimers[wheelId] = setTimeout(function () {
+        const wheel = document.getElementById(wheelId);
+        const options = Array.from(wheel.querySelectorAll(".picker-option"));
+        if (!options.length) return;
+
+        const itemHeight = options[0].offsetHeight || 48;
+        let index = Math.round(wheel.scrollTop / itemHeight);
+        index = Math.max(0, Math.min(index, options.length - 1));
+
+        const value = Number(options[index].dataset.value);
+        setPickerValueByWheel(wheelId, value, true);
+      }, 90);
+    }
+
+    function attachPickerWheelScrollEvents() {
+      ["yearWheel", "monthWheel", "dayWheel"].forEach(function (wheelId) {
+        const wheel = document.getElementById(wheelId);
+        wheel.onscroll = function () {
+          handlePickerWheelScroll(wheelId);
+        };
+      });
+    }
+
+    function renderDatePickerWheels() {
+      renderYearWheel();
+      renderMonthWheel();
+      renderDayWheel();
+      attachPickerWheelScrollEvents();
+      updatePickerTitle();
+    }
+
+    function openDatePickerModal() {
+      pickerTempDate = {
+        year: currentDate.getFullYear(),
+        month: currentDate.getMonth(),
+        day: currentDate.getDate()
+      };
+
+      renderDatePickerWheels();
+      document.getElementById("datePickerBackdrop").classList.add("active");
+
+      setTimeout(function () {
+        scrollPickerToCurrentValues(false);
+      }, 0);
+    }
+
+    function closeDatePickerModal() {
+      document.getElementById("datePickerBackdrop").classList.remove("active");
+    }
+
+    function applyDatePicker() {
+      currentDate = new Date(pickerTempDate.year, pickerTempDate.month, pickerTempDate.day);
+      closeDatePickerModal();
+      renderCalendar();
+    }
+
+
+    function formatSearchDate(dateKey) {
+      const parsed = parseDateKey(dateKey);
+      if (!parsed) return dateKey;
+      return `${parsed.year}년 ${parsed.month + 1}월 ${parsed.day}일`;
+    }
+
+    function getSearchResults(query) {
+      const keyword = String(query || "").trim().toLowerCase();
+      if (!keyword) return [];
+
+      const data = getSavedData();
+      return Object.keys(data)
+        .filter(function (dateKey) {
+          const item = data[dateKey] || {};
+          const title = String(item.title || "").toLowerCase();
+          return title.includes(keyword);
+        })
+        .sort()
+        .map(function (dateKey) {
+          const item = data[dateKey] || {};
+          return {
+            dateKey,
+            title: item.title || "장소 없음"
+          };
+        });
+    }
+
+    function renderSearchResults(results, keyword) {
+      const panel = document.getElementById("searchResultsPanel");
+      panel.innerHTML = "";
+
+      if (!keyword) {
+        panel.classList.remove("active");
+        return;
+      }
+
+      if (!results.length) {
+        const empty = document.createElement("div");
+        empty.className = "search-result-empty";
+        empty.textContent = "검색 결과가 없습니다.";
+        panel.appendChild(empty);
+        panel.classList.add("active");
+        return;
+      }
+
+      results.forEach(function (result) {
+        const itemButton = document.createElement("button");
+        itemButton.type = "button";
+        itemButton.className = "search-result-item";
+
+        const title = document.createElement("div");
+        title.className = "search-result-title";
+        title.textContent = result.title;
+
+        const date = document.createElement("div");
+        date.className = "search-result-date";
+        date.textContent = formatSearchDate(result.dateKey);
+
+        itemButton.appendChild(title);
+        itemButton.appendChild(date);
+        itemButton.addEventListener("click", function () {
+          moveToSearchResult(result.dateKey);
+        });
+
+        panel.appendChild(itemButton);
+      });
+
+      panel.classList.add("active");
+    }
+
+    function searchSchedules() {
+      const input = document.getElementById("scheduleSearchInput");
+      const keyword = input.value.trim();
+      const results = getSearchResults(keyword);
+      renderSearchResults(results, keyword);
+    }
+
+    function closeSearchResults() {
+      const panel = document.getElementById("searchResultsPanel");
+      if (panel) panel.classList.remove("active");
+    }
+
+    function moveToSearchResult(dateKey) {
+      const parsed = parseDateKey(dateKey);
+      if (!parsed) return;
+
+      searchedDateKey = dateKey;
+      mobileSelectedDateKey = dateKey;
+      currentDate = new Date(parsed.year, parsed.month, 1);
+      closeSearchResults();
+      renderCalendar();
+
+      setTimeout(function () {
+        if (searchedDateKey === dateKey) {
+          searchedDateKey = null;
+          renderCalendar();
+        }
+      }, 2500);
+    }
+
+
+    function isMobileCalendarView() {
+      return window.matchMedia && window.matchMedia("(max-width: 700px)").matches;
+    }
+
+    function handleCalendarDateClick(dateKey) {
+      if (!isMobileCalendarView()) {
+        openModal(dateKey);
+        return;
+      }
+
+      if (mobileSelectedDateKey === dateKey) {
+        openModal(dateKey);
+        return;
+      }
+
+      mobileSelectedDateKey = dateKey;
+      renderCalendar();
+    }
+
+    function formatMobileSelectedDate(dateKey) {
+      const parsed = parseDateKey(dateKey);
+      if (!parsed) return "-";
+      return `${parsed.month + 1}월 ${parsed.day}일`;
+    }
+
+    function renderMobileSelectedInfo() {
+      const content = document.getElementById("mobileSelectedContent");
+      if (!content) return;
+
+      if (!mobileSelectedDateKey) {
+        content.className = "mobile-selected-placeholder";
+        content.innerHTML = "날짜를 한 번 누르면 일정 정보가 표시되고, 같은 날짜를 한 번 더 누르면 입력창이 열립니다.";
+        return;
+      }
+
+      const data = getSavedData();
+      const item = data[mobileSelectedDateKey];
+      const selectedDateText = formatMobileSelectedDate(mobileSelectedDateKey);
+
+      if (!item) {
+        content.className = "mobile-selected-empty";
+        content.innerHTML = `
+          <div class="mobile-selected-date">선택한 일정 - ${selectedDateText}</div>
+          <div>등록된 일정이 없습니다.</div>
+          <div>같은 날짜를 한 번 더 누르면 입력할 수 있습니다.</div>
+        `;
+        return;
+      }
+
+      content.className = "";
+      content.innerHTML = `
+        <div class="mobile-selected-date">선택한 일정 - ${selectedDateText}</div>
+        <div class="mobile-selected-title">${escapeHtml(item.title || "장소 없음")}</div>
+        <div class="mobile-selected-sales">매출 ${formatMoney(getScheduleTotal(item))}</div>
+      `;
+    }
+
+    function escapeHtml(value) {
+      return String(value || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+
+    function parseDateKey(dateKey) {
+      const parts = String(dateKey || "").split("-").map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return null;
+      return { year: parts[0], month: parts[1] - 1, day: parts[2] };
+    }
+
+    function formatKoreanDate(year, month, day) {
+      return `${year}년 ${month + 1}월 ${day}일`;
+    }
+
+    function getAsExpireText(dateKey) {
+      const parsed = parseDateKey(dateKey);
+      if (!parsed) return "-";
+
+      // AS 기간은 시공일 기준 2년입니다.
+      const constructionDate = new Date(parsed.year, parsed.month, parsed.day);
+      const expireDate = new Date(constructionDate);
+      expireDate.setFullYear(constructionDate.getFullYear() + 2);
+
+      return formatKoreanDate(
+        expireDate.getFullYear(),
+        expireDate.getMonth(),
+        expireDate.getDate()
+      ) + "까지";
+    }
+
+    function openModal(dateKey) {
+      selectedDateKey = dateKey;
+
+      const data = getSavedData();
+      const item = data[dateKey] || {};
+
+      document.getElementById("modalDateTitle").textContent = dateKey;
+      document.getElementById("titleInput").value = item.title || "";
+      document.getElementById("detailInput").value = item.detail || "";
+      document.getElementById("salesInput").value = item.sales || "";
+      document.getElementById("extraCostInput").value = item.extraCost || "";
+      document.getElementById("noteInput").value = item.note || "";
+
+      const asExpireText = document.getElementById("asExpireText");
+      if (asExpireText) {
+        asExpireText.textContent = getAsExpireText(dateKey);
+      }
+
+      document.getElementById("modalBackdrop").classList.add("active");
+    }
+
+    function closeModal() {
+      document.getElementById("modalBackdrop").classList.remove("active");
+      selectedDateKey = null;
+    }
+    async function saveSchedule() {
+      if (!selectedDateKey) return;
+
+      const title = document.getElementById("titleInput").value.trim();
+      const detail = document.getElementById("detailInput").value.trim();
+      const sales = document.getElementById("salesInput").value;
+      const extraCost = document.getElementById("extraCostInput").value;
+      const note = document.getElementById("noteInput").value.trim();
+
+      const item = {
+        title,
+        detail,
+        sales,
+        extraCost,
+        note
+      };
+
+      setSyncStatus("구글시트에 저장하는 중...", "");
+
+      try {
+        await callCalendarApi("save", {
+          dateKey: selectedDateKey,
+          title,
+          detail,
+          sales,
+          extraCost,
+          note
+        });
+
+        scheduleData[selectedDateKey] = item;
+        setSyncStatus("구글시트 저장 완료", "ok");
+        closeModal();
+        renderCalendar();
+      } catch (error) {
+        console.error(error);
+        setSyncStatus(error.message || "구글시트 저장 실패", "error");
+        alert(error.message || "구글시트 저장에 실패했습니다.");
+      }
+    }
+
+    async function deleteSchedule() {
+      if (!selectedDateKey) return;
+
+      setSyncStatus("구글시트에서 삭제하는 중...", "");
+
+      try {
+        await callCalendarApi("delete", {
+          dateKey: selectedDateKey
+        });
+
+        delete scheduleData[selectedDateKey];
+        setSyncStatus("구글시트 삭제 완료", "ok");
+        closeModal();
+        renderCalendar();
+      } catch (error) {
+        console.error(error);
+        setSyncStatus(error.message || "구글시트 삭제 실패", "error");
+        alert(error.message || "구글시트 삭제에 실패했습니다.");
+      }
+    }
+
+    let swipeStartX = 0;
+    let swipeStartY = 0;
+    let swipePointerId = null;
+    let swipeStarted = false;
+    let preventNextCalendarClick = false;
+
+    function hasOpenModal() {
+      return document.querySelector(".modal-backdrop.active") !== null;
+    }
+
+    function isSwipeIgnoredTarget(target) {
+      return Boolean(target.closest("button, input, textarea, select, .modal-backdrop"));
+    }
+
+    function startCalendarSwipe(e) {
+      if (hasOpenModal() || isSwipeIgnoredTarget(e.target)) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+
+      swipeStartX = e.clientX;
+      swipeStartY = e.clientY;
+      swipePointerId = e.pointerId;
+      swipeStarted = true;
+    }
+
+    function finishCalendarSwipe(e) {
+      if (!swipeStarted || swipePointerId !== e.pointerId) return;
+
+      const deltaX = e.clientX - swipeStartX;
+      const deltaY = e.clientY - swipeStartY;
+      const absX = Math.abs(deltaX);
+      const absY = Math.abs(deltaY);
+
+      swipeStarted = false;
+      swipePointerId = null;
+
+      if (absX >= 70 && absX > absY * 1.4) {
+        preventNextCalendarClick = true;
+
+        if (deltaX < 0) {
+          slideChangeMonth(1);
+        } else {
+          slideChangeMonth(-1);
+        }
+
+        setTimeout(function () {
+          preventNextCalendarClick = false;
+        }, 250);
+      }
+    }
+
+    function cancelCalendarSwipe() {
+      swipeStarted = false;
+      swipePointerId = null;
+    }
+
+    const appElement = document.querySelector(".app");
+    appElement.addEventListener("pointerdown", startCalendarSwipe);
+    appElement.addEventListener("pointerup", finishCalendarSwipe);
+    appElement.addEventListener("pointercancel", cancelCalendarSwipe);
+    appElement.addEventListener("click", function (e) {
+      if (preventNextCalendarClick) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+
+    document.getElementById("scheduleSearchInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        searchSchedules();
+      }
+    });
+
+    document.addEventListener("click", function (e) {
+      const searchArea = document.querySelector(".calendar-search");
+      if (searchArea && !searchArea.contains(e.target)) {
+        closeSearchResults();
+      }
+    });
+
+    document.getElementById("modalBackdrop").addEventListener("click", function (e) {
+      if (e.target === this) {
+        closeModal();
+      }
+    });
+
+    document.getElementById("datePickerBackdrop").addEventListener("click", function (e) {
+      if (e.target === this) {
+        closeDatePickerModal();
+      }
+    });
+
+    window.addEventListener("resize", renderMobileSelectedInfo);
+    window.addEventListener("focus", loadSchedulesFromSheet);
+
+    renderCalendar();
+    loadSchedulesFromSheet();
+  </script>
+</body>
+</html>
